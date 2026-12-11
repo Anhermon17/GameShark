@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#090a0c">
+  <link rel="manifest" href="./manifest.json">
+  <title>GameShark</title>
+
+  <style>
+    :root {
+      --panel-bg: rgba(20, 22, 26, 0.88);
+      --panel-border: rgba(226, 232, 240, 0.16);
+      --accent: #e5e7eb;
+      --accent-glow: rgba(226, 232, 240, 0.14);
+      --text-main: #f8fafc;
+      --text-muted: #9ca3af;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #fb7185;
+      --radius: 16px;
+      --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: var(--font-ui);
+    }
+
+    html {
+      color-scheme: dark;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text-main);
+      background: #090a0c;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: -25%;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at 20% 25%, rgba(255, 255, 255, 0.08), transparent 35%),
+        radial-gradient(ellipse at 80% 70%, rgba(148, 163, 184, 0.09), transparent 38%);
+      filter: blur(44px);
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    #intro-curtain {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: #07080a;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    #intro-curtain.fade-out {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .gs-title {
+      margin: 0;
+      font-size: clamp(2rem, 6vw, 3rem);
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      background: linear-gradient(180deg, #fff 10%, #d4d4d8 55%, #71717a 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .gs-bar {
+      width: 190px;
+      height: 3px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .gs-bar-fill {
+      width: 0;
+      height: 100%;
+      background: #f4f4f5;
+      animation: load-intro 0.75s ease-out forwards;
+    }
+
+    @keyframes load-intro {
+      to { width: 100%; }
+    }
+
+    main {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 1040px;
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .hero-card,
+    .panel-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: var(--radius);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(14px);
+    }
+
+    .hero-card {
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .brand-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.96rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+
+    .status-dot.offline {
+      background: var(--warning);
+    }
+
+    .scene {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 220px;
+      max-height: 420px;
+      overflow: hidden;
+      background: #0b0e14;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    #console-artwork-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .era-pill {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      color: #fff;
+      background: rgba(9, 10, 12, 0.82);
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    .era-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f8fafc;
+    }
+
+    .asset-notice {
+      display: none;
+      position: absolute;
+      z-index: 5;
+      right: 12px;
+      bottom: 12px;
+      left: 12px;
+      padding: 10px 12px;
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      border-radius: 12px;
+      color: #fde68a;
+      background: rgba(9, 10, 12, 0.92);
+      font-size: 0.76rem;
+    }
+
+    .asset-notice.visible {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .selector-dock {
+      padding: 20px 0 16px;
+    }
+
+    .console-picker-heading {
+      padding: 0 20px 14px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .console-picker-heading h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .console-picker-heading span {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+    }
+
+    .console-carousel {
+      display: flex;
+      gap: 14px;
+      overflow-x: auto;
+      padding: 12px max(16px, calc((100% - min(68%, 380px)) / 2)) 22px;
+      scroll-padding-inline: max(16px, calc((100% - min(68%, 380px)) / 2));
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+    }
+
+    .console-carousel::-webkit-scrollbar {
+      display: none;
+    }
+
+    .console-card {
+      position: relative;
+      flex: 0 0 min(68%, 380px);
+      height: 230px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.02);
+      cursor: pointer;
+      scroll-snap-align: center;
+      opacity: 0.45;
+      transform: scale(0.9);
+      transition: transform 0.25s ease, opacity 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .console-card.is-center {
+      opacity: 1;
+      transform: scale(1);
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .console-card.selected {
+      opacity: 1;
+      border-color: #fff;
+    }
+
+    .controller-reference {
+      width: min(85%, 280px);
+      height: 135px;
+      object-fit: contain;
+      filter: grayscale(0.6) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
+    }
+
+    .console-card-name {
+      font-size: 0.98rem;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .console-card-meta {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    body.console-selected .selector-dock {
+      display: none;
+    }
+
+    .btn {
+      padding: 9px 15px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.06);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      border-color: transparent;
+      color: #090a0c;
+      background: #f8fafc;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #ffffff;
+    }
+
+    .btn-danger {
+      color: #fecdd3;
+      border-color: rgba(251, 113, 133, 0.45);
+    }
+
+    .btn-small {
+      padding: 6px 12px;
+      font-size: 0.75rem;
+    }
+
+    #secondary-menus {
+      display: none;
+      gap: 14px;
+    }
+
+    #secondary-menus.visible {
+      display: grid;
+    }
+
+    .panel-card {
+      padding: 18px 20px;
+    }
+
+    .panel-header {
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .console-note {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .mode-button {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.03);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .mode-button.active {
+      border-color: #f8fafc;
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .mode-title {
+      font-weight: 800;
+      font-size: 0.88rem;
+    }
+
+    .mode-description {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+    }
+
+    .source-panel {
+      display: none;
+    }
+
+    .source-panel.active {
+      display: block;
+    }
+
+    .rom-summary {
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      font-size: 0.82rem;
+    }
+
+    .files-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+    }
+
+    .file-box {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border: 1px dashed rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .file-box label {
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .file-box small {
+      display: block;
+      margin-top: 3px;
+      color: var(--text-muted);
+      font-size: 0.74rem;
+    }
+
+    .file-status {
+      min-height: 18px;
+      color: var(--success);
+      font-size: 0.76rem;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .library-header {
+      margin: 16px 0 10px;
+      padding-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.85rem;
+    }
+
+    .rom-list,
+    .save-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .record-row {
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      font-size: 0.8rem;
+    }
+
+    .record-row.selected {
+      border-color: rgba(255, 255, 255, 0.45);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .record-info {
+      min-width: 0;
+      flex: 1;
+      overflow-wrap: anywhere;
+    }
+
+    .record-info strong {
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .record-info small {
+      color: var(--text-muted);
+    }
+
+    .record-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .launch-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    #gamepad-status {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+
+    #emulator-section {
+      display: none;
+    }
+
+    .game-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 74vh;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 14px;
+      background: #000;
+    }
+
+    #ejs-container,
+    #ejs-game-target {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+    }
+
+    .video-overlay-msg {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 20px;
+      text-align: center;
+      background: rgba(5, 7, 10, 0.88);
+      font-size: 0.85rem;
+    }
+
+    .video-overlay-msg.visible {
+      display: flex;
+    }
+
+    .video-overlay-msg small {
+      max-width: 440px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .fullscreen-button {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 12;
+    }
+
+    .game-stage:fullscreen {
+      width: 100vw;
+      height: 100vh;
+      max-height: none;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      padding: 16px;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(8px);
+    }
+
+    .modal-overlay.visible {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 540px;
+      padding: 20px;
+      display: grid;
+      gap: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 18px;
+      background: #111318;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .modal-header p {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+
+    .decision-card {
+      width: 100%;
+      padding: 13px 15px;
+      display: grid;
+      gap: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.04);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .decision-card:hover:not(:disabled) {
+      border-color: rgba(255, 255, 255, 0.45);
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .decision-card.primary {
+      border-color: #f8fafc;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .decision-card span {
+      color: var(--text-muted);
+      font-size: 0.76rem;
+    }
+
+    .hidden-input {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="intro-curtain">
+    <h1 class="gs-title">GameShark</h1>
+    <div class="gs-bar"><div class="gs-bar-fill"></div></div>
+  </div>
+
+  <main>
+    <section class="hero-card" id="home-stage-card">
+      <div class="topbar">
+        <div class="brand-label">
+          <span class="status-dot" id="net-dot"></span>
+          <span>GameShark</span>
+        </div>
+        <div class="record-actions">
+          <button type="button" class="btn btn-small" id="change-console-top-btn" style="display:none;">Cambiar consola</button>
+          <button type="button" class="btn btn-small" id="offline-button">Online</button>
+        </div>
+      </div>
+
+      <div class="scene" id="scene-box">
+        <div class="era-pill">
+          <span class="era-dot"></span>
+          <span id="era-year-badge">1983 • NES</span>
+        </div>
+
+        <img id="console-artwork-img" alt="Imagen desde carpeta assets">
+
+        <div class="asset-notice" id="asset-notice">
+          <span id="asset-notice-text">No se encontró la imagen en la carpeta assets</span>
+          <div class="record-actions">
+            <button type="button" class="btn btn-small" id="pick-assets-dir-btn">Carpeta assets</button>
+            <button type="button" class="btn btn-small" id="pick-single-art-btn">Elegir PNG</button>
+          </div>
+        </div>
+
+        <input class="hidden-input" type="file" id="assets-dir-input" webkitdirectory directory multiple>
+        <input class="hidden-input" type="file" id="single-art-input" accept="image/png,image/*">
+      </div>
+
+      <div class="selector-dock">
+        <div class="console-picker-heading">
+          <h2>Elige tu consola</h2>
+          <span>Desliza y selecciona una consola</span>
+        </div>
+        <div class="console-carousel" id="console-carousel" aria-label="Seleccionar consola"></div>
+      </div>
+    </section>
+
+    <section id="secondary-menus">
+      <div class="panel-card">
+        <div class="panel-header">
+          <h2 class="section-title" id="selected-console-heading">Configuración</h2>
+          <span class="console-note" id="console-note"></span>
+        </div>
+
+        <div class="mode-grid">
+          <button type="button" class="mode-button active" id="choose-library-btn">
+            <span class="mode-title">ROM guardadas</span>
+            <span class="mode-description">Usa una ROM ya guardada en este navegador.</span>
+          </button>
+
+          <button type="button" class="mode-button" id="choose-upload-btn">
+            <span class="mode-title">Cargar ROM</span>
+            <span class="mode-description">Agrega un archivo de juego o BIOS requerida.</span>
+          </button>
+        </div>
+
+        <div class="source-panel active" id="library-panel">
+          <div class="rom-summary">
+            <span id="active-rom-summary">Buscando ROM guardada...</span>
+            <button type="button" class="btn btn-small" id="open-upload-panel-btn">Cargar otra ROM</button>
+          </div>
+
+          <div class="library-header">
+            <strong>Biblioteca de esta consola</strong>
+            <button type="button" class="btn btn-small" id="refresh-library-btn">Actualizar</button>
+          </div>
+          <div class="rom-list" id="rom-library-list"></div>
+
+          <div class="library-header">
+            <strong>Registros de partida</strong>
+            <div class="record-actions">
+              <button type="button" class="btn btn-small" id="quick-save-btn">Guardar registro</button>
+              <button type="button" class="btn btn-small" id="import-save-btn">Importar</button>
+              <button type="button" class="btn btn-small" id="export-saves-btn">Respaldar</button>
+            </div>
+          </div>
+          <input class="hidden-input" type="file" id="import-save-input" accept=".sav,.srm,.state,.bin,.mcr,.json">
+          <div class="save-list" id="save-list"></div>
+        </div>
+
+        <div class="source-panel" id="upload-panel">
+          <div class="files-grid" id="files-grid"></div>
+        </div>
+      </div>
+
+      <div class="panel-card launch-bar">
+        <div id="gamepad-status">Táctil + teclado + mando USB/BT</div>
+        <button type="button" class="btn btn-primary" id="launch-btn" disabled>Selecciona o carga una ROM</button>
+      </div>
+    </section>
+
+    <section class="panel-card" id="emulator-section">
+      <div class="panel-header">
+        <strong id="active-game-title">Jugando...</strong>
+        <div class="record-actions">
+          <button type="button" class="btn" id="save-progress-button">Guardar registro</button>
+          <button type="button" class="btn" id="stop-button">Cambiar juego</button>
+        </div>
+      </div>
+
+      <div class="game-stage" id="game-stage">
+        <button type="button" class="btn btn-small fullscreen-button" id="fullscreen-button">Pantalla completa</button>
+        <div id="ejs-container"></div>
+        <div class="video-overlay-msg" id="video-status-overlay">
+          <strong id="video-status-title">Iniciando motor de video...</strong>
+          <small id="video-status-detail">Preparando núcleo y ROM.</small>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-overlay" id="rom-choice-overlay" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="rom-choice-title">¿Cómo quieres continuar?</h2>
+          <p id="rom-choice-subtitle">Selecciona una opción para esta consola.</p>
+        </div>
+        <button type="button" class="btn btn-small" id="close-rom-choice-button">Cerrar</button>
+      </div>
+
+      <button type="button" class="decision-card primary" id="continue-last-rom-button">
+        <strong>Continuar con la última ROM</strong>
+        <span id="last-rom-modal-description">Buscando ROM guardada...</span>
+      </button>
+
+      <button type="button" class="decision-card" id="load-another-rom-button">
+        <strong>Cargar otra ROM</strong>
+        <span>Añade un archivo nuevo sin borrar tus ROM ni registros.</span>
+      </button>
+
+      <button type="button" class="decision-card" id="browse-library-button">
+        <strong>Elegir de la biblioteca</strong>
+        <span id="library-modal-description">Consulta las ROM guardadas.</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    const CONSOLE_GROUPS = [
+      {
+        maker: "Nintendo",
+        consoles: [
+          { id: "nes", name: "NES", year: 1983, core: "nes", note: "Formatos recomendados: .nes o .zip", fields: [{ key: "rom", label: "ROM NES (.nes, .zip)", accept: ".nes,.zip", required: true }] },
+          { id: "gb", name: "Game Boy", year: 1989, core: "gb", note: "Formatos recomendados: .gb o .zip", fields: [{ key: "rom", label: "ROM Game Boy (.gb, .zip)", accept: ".gb,.zip", required: true }] },
+          { id: "snes", name: "Super Nintendo", year: 1990, core: "snes", note: "Formatos recomendados: .sfc, .smc o .zip", fields: [{ key: "rom", label: "ROM SNES (.sfc, .smc, .zip)", accept: ".sfc,.smc,.zip", required: true }] },
+          { id: "n64", name: "Nintendo 64", year: 1996, core: "n64", note: "Formatos recomendados: .z64, .n64, .v64 o .zip", fields: [{ key: "rom", label: "ROM N64 (.z64, .n64, .v64, .zip)", accept: ".z64,.n64,.v64,.zip", required: true }] },
+          { id: "gbc", name: "Game Boy Color", year: 1998, core: "gbc", note: "Formatos recomendados: .gbc o .zip", fields: [{ key: "rom", label: "ROM GBC (.gbc, .zip)", accept: ".gbc,.zip", required: true }] },
+          { id: "gba", name: "Game Boy Advance", year: 2001, core: "gba", note: "Formatos recomendados: .gba o .zip", fields: [{ key: "rom", label: "ROM GBA (.gba, .zip)", accept: ".gba,.zip", required: true }] },
+          { id: "gc", name: "GameCube", year: 2001, core: "gc", note: "Pesado en web: prueba con .iso o .rvz", fields: [{ key: "rom", label: "Juego GameCube (.iso, .rvz, .gcm)", accept: ".iso,.rvz,.gcm", required: true }] }
+        ]
+      },
+      {
+        maker: "PlayStation",
+        consoles: [
+          {
+            id: "ps1",
+            name: "PlayStation 1",
+            year: 1994,
+            core: "psx",
+            note: "Requiere BIOS PS1 y archivo de disco (.chd, .pbp, .iso o .bin).",
+            fields: [
+              { key: "bios", label: "BIOS PS1 (.bin)", accept: ".bin", required: true },
+              { key: "rom", label: "Juego PS1 (.chd, .pbp, .iso, .bin)", accept: ".chd,.pbp,.iso,.bin", required: true }
+            ]
+          },
+          {
+            id: "ps2",
+            name: "PlayStation 2",
+            year: 2000,
+            core: "ps2",
+            note: "Requiere BIOS PS2; rendimiento limitado en navegador.",
+            fields: [
+              { key: "bios", label: "BIOS PS2 (.bin, .rom1)", accept: ".bin,.rom1", required: true },
+              { key: "rom", label: "Juego PS2 (.iso, .chd)", accept: ".iso,.chd", required: true }
+            ]
+          },
+          {
+            id: "psp",
+            name: "PSP",
+            year: 2004,
+            core: "psp",
+            note: "Formatos: .iso o .cso",
+            fields: [{ key: "rom", label: "Juego PSP (.iso, .cso)", accept: ".iso,.cso", required: true }]
+          }
+        ]
+      },
+      {
+        maker: "Xbox",
+        consoles: [
+          {
+            id: "xbox_og",
+            name: "Xbox Original",
+            year: 2001,
+            core: "xbox",
+            note: "Soporte experimental en web.",
+            fields: [{ key: "rom", label: "Juego Xbox (.iso, .xiso)", accept: ".iso,.xiso", required: true }]
+          }
+        ]
+      }
+    ];
+
+    const ALL_CONSOLES = CONSOLE_GROUPS.flatMap(g => g.consoles.map(c => ({ ...c, maker: g.maker })));
+    const ASSETS_BASE_PATH = "./assets/";
+    const ASSETS_EXTENSIONS = ["png", "jpg", "jpeg", "webp"];
+
+    const DB_NAME = "GameSharkTimeRoomDB";
+    const DB_VERSION = 3;
+
+    let selectedConsole = null;
+    let activeArtworkConsole = ALL_CONSOLES.find(c => c.id === "nes") || ALL_CONSOLES[0];
+        let uploadedFiles = {};
+    let selectedRomRecord = null;
+    let selectedSaveId = null;
+    let activeRomBlobUrl = null;
+    let activeBiosBlobUrl = null;
+    let ejsWatchdogTimer = null;
+    const artworkUrlCache = {};
+
+    const $ = id => document.getElementById(id);
+
+    function formatBytes(bytes) {
+      const n = Number(bytes) || 0;
+      if (n < 1024) return n + " B";
+      if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+      return (n / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    function formatDate(v) {
+      if (!v) return "sin fecha";
+      const d = new Date(v);
+      return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleString("es-MX");
+    }
+
+    function makeId(prefix = "id") {
+      return (window.crypto?.randomUUID?.() || (Date.now() + "_" + Math.random().toString(36).slice(2)))
+        .replace(/^/, prefix + "_");
+    }
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("files")) db.createObjectStore("files", { keyPath: "id" });
+          if (!db.objectStoreNames.contains("saves")) db.createObjectStore("saves", { keyPath: "id", autoIncrement: true });
+          if (!db.objectStoreNames.contains("artwork")) db.createObjectStore("artwork", { keyPath: "id" });
+          if (!db.objectStoreNames.contains("romLibrary")) {
+            const store = db.createObjectStore("romLibrary", { keyPath: "id" });
+            store.createIndex("consoleId", "consoleId", { unique: false });
+          }
+          if (!db.objectStoreNames.contains("preferences")) db.createObjectStore("preferences", { keyPath: "id" });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbGet(store, key) {
+      const db = await openDB();
+      try {
+        return await new Promise((res, rej) => {
+          const r = db.transaction(store, "readonly").objectStore(store).get(key);
+          r.onsuccess = () => res(r.result || null);
+          r.onerror = () => rej(r.error);
+        });
+      } finally { db.close(); }
+    }
+
+    async function idbGetAll(store) {
+      const db = await openDB();
+      try {
+        return await new Promise((res, rej) => {
+          const r = db.transaction(store, "readonly").objectStore(store).getAll();
+          r.onsuccess = () => res(r.result || []);
+          r.onerror = () => rej(r.error);
+        });
+      } finally { db.close(); }
+    }
+
+    async function idbPut(store, val) {
+      const db = await openDB();
+      try {
+        await new Promise((res, rej) => {
+          const tx = db.transaction(store, "readwrite");
+          tx.objectStore(store).put(val);
+          tx.oncomplete = res;
+          tx.onerror = () => rej(tx.error);
+        });
+      } finally { db.close(); }
+    }
+
+    async function idbAdd(store, val) {
+      const db = await openDB();
+      try {
+        return await new Promise((res, rej) => {
+          const tx = db.transaction(store, "readwrite");
+          const req = tx.objectStore(store).add(val);
+          req.onsuccess = () => res(req.result);
+          tx.onerror = () => rej(tx.error);
+        });
+      } finally { db.close(); }
+    }
+
+    async function idbDelete(store, key) {
+      const db = await openDB();
+      try {
+        await new Promise((res, rej) => {
+          const tx = db.transaction(store, "readwrite");
+          tx.objectStore(store).delete(key);
+          tx.oncomplete = res;
+          tx.onerror = () => rej(tx.error);
+        });
+      } finally { db.close(); }
+    }
+
+    function getAssetsCandidatePaths(consoleId) {
+      return ASSETS_EXTENSIONS.map(ext => `${ASSETS_BASE_PATH}${consoleId}.${ext}`);
+    }
+
+    function loadAssetsCandidatePath(img, paths, index, onAllFailed) {
+      if (index >= paths.length) {
+        onAllFailed();
+        return;
+      }
+      img.onerror = () => loadAssetsCandidatePath(img, paths, index + 1, onAllFailed);
+      img.src = paths[index];
+    }
+
+    async function setConsoleAssetsArtwork(consoleItem) {
+      if (!consoleItem) return;
+      activeArtworkConsole = consoleItem;
+      $("era-year-badge").textContent = `${consoleItem.year} • ${consoleItem.name}`;
+
+      const img = $("console-artwork-img");
+      const notice = $("asset-notice");
+      notice.classList.remove("visible");
+
+      try {
+        const saved = await idbGet("artwork", consoleItem.id);
+        if (saved?.blob) {
+          if (!artworkUrlCache[consoleItem.id]) {
+            artworkUrlCache[consoleItem.id] = URL.createObjectURL(saved.blob);
+          }
+          img.onerror = null;
+          img.src = artworkUrlCache[consoleItem.id];
+          return;
+        }
+      } catch (_) {}
+
+      const candidates = getAssetsCandidatePaths(consoleItem.id);
+      loadAssetsCandidatePath(img, candidates, 0, () => {
+        img.onerror = null;
+        img.removeAttribute("src");
+        $("asset-notice-text").textContent = `No se encontró ${ASSETS_BASE_PATH}${consoleItem.id}.png en la carpeta assets.`;
+        notice.classList.add("visible");
+      });
+    }
+
+    async function getRomsForConsole(consoleId) {
+      const all = await idbGetAll("romLibrary");
+      return all
+        .filter(item => item.consoleId === consoleId && item.blob)
+        .sort((a, b) => (b.lastUsedAt || b.addedAt || 0) - (a.lastUsedAt || a.addedAt || 0));
+    }
+
+    async function getLastRomForConsole(consoleId) {
+      const pref = await idbGet("preferences", "last_rom_" + consoleId);
+      const roms = await getRomsForConsole(consoleId);
+      if (pref?.romId) {
+        const found = roms.find(r => r.id === pref.romId);
+        if (found) return found;
+      }
+      return roms[0] || null;
+    }
+
+    async function rememberLastRom(consoleId, romId) {
+      await idbPut("preferences", { id: "last_rom_" + consoleId, consoleId, romId, updatedAt: Date.now() });
+    }
+
+    async function loadSupportFiles(consoleId) {
+      const files = await idbGetAll("files");
+      const out = {};
+      files.filter(f => f.consoleId === consoleId && f.fieldKey !== "rom" && f.blob).forEach(f => {
+        out[f.fieldKey] = { id: f.id, name: f.name, size: f.size || f.blob.size || 0, blob: f.blob };
+      });
+      return out;
+    }
+
+    function createControllerIllustration(consoleId) {
+      const shapes = {
+        nes: `<rect x="-150" y="-50" width="300" height="100" rx="14" fill="#d4d4d8"/><rect x="-132" y="-34" width="264" height="68" rx="8" fill="#27272a"/><rect x="-105" y="-8" width="44" height="16" rx="3" fill="#e4e4e7"/><rect x="-91" y="-22" width="16" height="44" rx="3" fill="#e4e4e7"/><circle cx="72" cy="0" r="14" fill="#e4e4e7"/><circle cx="108" cy="0" r="14" fill="#e4e4e7"/>`,
+        gb: `<rect x="-72" y="-125" width="144" height="250" rx="18" fill="#d4d4d8"/><rect x="-52" y="-98" width="104" height="82" rx="6" fill="#27272a"/><rect x="-42" y="-88" width="84" height="62" rx="3" fill="#a1a1aa"/><rect x="-46" y="24" width="36" height="12" rx="3" fill="#27272a"/><circle cx="28" cy="24" r="11" fill="#27272a"/><circle cx="48" cy="14" r="11" fill="#27272a"/>`,
+        gbc: `<rect x="-72" y="-125" width="144" height="250" rx="18" fill="#e4e4e7"/><rect x="-52" y="-98" width="104" height="82" rx="6" fill="#18181b"/><rect x="-42" y="-88" width="84" height="62" rx="3" fill="#cbd5e1"/><rect x="-46" y="24" width="36" height="12" rx="3" fill="#27272a"/><circle cx="28" cy="24" r="11" fill="#27272a"/><circle cx="48" cy="14" r="11" fill="#27272a"/>`,
+        snes: `<rect x="-155" y="-54" width="310" height="108" rx="44" fill="#d4d4d8"/><rect x="-112" y="-8" width="46" height="16" rx="3" fill="#27272a"/><rect x="-97" y="-23" width="16" height="46" rx="3" fill="#27272a"/><circle cx="90" cy="-14" r="11" fill="#27272a"/><circle cx="114" cy="4" r="11" fill="#27272a"/><circle cx="90" cy="22" r="11" fill="#27272a"/><circle cx="66" cy="4" r="11" fill="#27272a"/>`,
+        n64: `<path d="M-120 -45 L120 -45 L135 55 L92 68 L62 12 L-62 12 L-92 68 L-135 55 Z" fill="#d4d4d8"/><rect x="-24" y="6" width="48" height="82" rx="12" fill="#27272a"/><circle cx="0" cy="46" r="15" fill="#e4e4e7"/><circle cx="92" cy="-14" r="11" fill="#27272a"/>`,
+        gba: `<rect x="-162" y="-52" width="324" height="104" rx="28" fill="#d4d4d8"/><rect x="-64" y="-38" width="128" height="76" rx="6" fill="#27272a"/><rect x="-118" y="-8" width="40" height="16" rx="3" fill="#27272a"/><rect x="-106" y="-20" width="16" height="40" rx="3" fill="#27272a"/><circle cx="102" cy="-8" r="11" fill="#27272a"/><circle cx="126" cy="8" r="11" fill="#27272a"/>`,
+        gc: `<path d="M-130 -35 Q-145 -70 -110 -75 L-55 -30 L55 -30 L110 -75 Q145 -70 130 -35 L105 65 Q95 85 72 72 L30 42 L-30 42 L-72 72 Q-95 85 -105 65 Z" fill="#d4d4d8"/><circle cx="-72" cy="-8" r="16" fill="#27272a"/><circle cx="72" cy="4" r="18" fill="#27272a"/>`,
+        ps1: `<path d="M-125 -32 Q-145 -68 -105 -72 L-55 -28 L55 -28 L105 -72 Q145 -68 125 -32 L102 65 Q92 85 70 70 L32 40 L-32 40 L-70 70 Q-92 85 -102 65 Z" fill="#e4e4e7"/><circle cx="84" cy="-6" r="10" fill="#27272a"/><circle cx="106" cy="12" r="10" fill="#27272a"/><circle cx="84" cy="30" r="10" fill="#27272a"/><circle cx="62" cy="12" r="10" fill="#27272a"/>`,
+        ps2: `<path d="M-125 -32 Q-145 -68 -105 -72 L-55 -28 L55 -28 L105 -72 Q145 -68 125 -32 L102 65 Q92 85 70 70 L32 40 L-32 40 L-70 70 Q-92 85 -102 65 Z" fill="#d4d4d8"/><circle cx="-36" cy="34" r="13" fill="#27272a"/><circle cx="36" cy="34" r="13" fill="#27272a"/>`,
+        psp: `<rect x="-168" y="-56" width="336" height="112" rx="24" fill="#d4d4d8"/><rect x="-66" y="-42" width="132" height="84" rx="6" fill="#27272a"/><circle cx="-118" cy="0" r="17" fill="#27272a"/><circle cx="118" cy="-10" r="9" fill="#27272a"/><circle cx="134" cy="4" r="9" fill="#27272a"/><circle cx="118" cy="18" r="9" fill="#27272a"/><circle cx="102" cy="4" r="9" fill="#27272a"/>`,
+        xbox_og: `<path d="M-142 -36 Q-145 -68 -110 -70 L-55 -52 L55 -52 L110 -70 Q145 -68 142 -36 L118 62 Q108 85 84 72 L42 44 L-42 44 L-84 72 Q-108 85 -118 62 Z" fill="#d4d4d8"/><circle cx="-36" cy="28" r="13" fill="#27272a"/><circle cx="36" cy="28" r="13" fill="#27272a"/>`
+      };
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-190 -140 380 280">${shapes[consoleId] || shapes.nes}</svg>`;
+      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+
+    function updateCoverFlowCenter(carousel) {
+      const cards = Array.from(carousel.children);
+      if (!cards.length) return;
+      const centerX = carousel.getBoundingClientRect().left + carousel.clientWidth / 2;
+      let nearest = cards[0];
+      let bestDist = Infinity;
+      cards.forEach(card => {
+        const rect = card.getBoundingClientRect();
+        const dist = Math.abs((rect.left + rect.width / 2) - centerX);
+        if (dist < bestDist) {
+          bestDist = dist;
+          nearest = card;
+        }
+      });
+      cards.forEach(card => card.classList.toggle("is-center", card === nearest));
+    }
+
+    function renderConsoleCarousel() {
+      const carousel = $("console-carousel");
+      carousel.innerHTML = "";
+      ALL_CONSOLES.forEach((item, idx) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "console-card" + (selectedConsole?.id === item.id ? " selected is-center" : (idx === 0 ? " is-center" : ""));
+        card.innerHTML = `
+          <img class="controller-reference" alt="Control de ${item.name}" src="${createControllerIllustration(item.id)}">
+          <span class="console-card-name">${item.name}</span>
+          <span class="console-card-meta">${item.maker} • ${item.year}</span>
+        `;
+        card.addEventListener("click", () => selectConsole(item.id));
+        carousel.appendChild(card);
+      });
+
+      carousel.addEventListener("scroll", () => requestAnimationFrame(() => updateCoverFlowCenter(carousel)), { passive: true });
+      requestAnimationFrame(() => updateCoverFlowCenter(carousel));
+    }
+
+    async function resetConsoleSelection() {
+      selectedConsole = null;
+      uploadedFiles = {};
+      selectedRomRecord = null;
+      selectedSaveId = null;
+      document.body.classList.remove("console-selected");
+      $("secondary-menus").classList.remove("visible");
+      $("emulator-section").style.display = "none";
+      $("home-stage-card").style.display = "block";
+      $("change-console-top-btn").style.display = "none";
+      renderConsoleCarousel();
+      await setConsoleAssetsArtwork(activeArtworkConsole);
+    }
+
+    async function selectConsole(consoleId) {
+      const item = ALL_CONSOLES.find(c => c.id === consoleId);
+      if (!item) return;
+
+      selectedConsole = item;
+      uploadedFiles = await loadSupportFiles(item.id);
+      selectedRomRecord = null;
+      selectedSaveId = null;
+
+      document.body.classList.add("console-selected");
+      $("change-console-top-btn").style.display = "inline-block";
+      $("secondary-menus").classList.add("visible");
+      $("selected-console-heading").textContent = `${item.name} (${item.year})`;
+      $("console-note").textContent = item.note;
+      await setConsoleAssetsArtwork(item);
+
+      const savedRoms = await getRomsForConsole(item.id);
+      const lastRom = await getLastRomForConsole(item.id);
+
+      if (lastRom) {
+        selectedRomRecord = lastRom;
+        uploadedFiles.rom = { id: lastRom.id, name: lastRom.name, size: lastRom.size || lastRom.blob.size || 0, blob: lastRom.blob };
+      }
+
+      renderUploadInputs();
+      await renderRomLibrary();
+      await renderSaves();
+      updateActiveRomSummary();
+      validateReady();
+
+      if (savedRoms.length > 0) {
+        setSourceMode("library");
+        await openRomChoiceModal();
+      } else {
+        setSourceMode("upload");
+      }
+    }
+
+    function setSourceMode(mode) {
+      const isLib = mode === "library";
+      $("choose-library-btn").classList.toggle("active", isLib);
+      $("choose-upload-btn").classList.toggle("active", !isLib);
+      $("library-panel").classList.toggle("active", isLib);
+      $("upload-panel").classList.toggle("active", !isLib);
+    }
+
+    function updateActiveRomSummary() {
+      if (!selectedConsole) return;
+      $("active-rom-summary").textContent = uploadedFiles.rom
+        ? `ROM activa: ${uploadedFiles.rom.name} (${formatBytes(uploadedFiles.rom.size)})`
+        : `No hay ROM activa para ${selectedConsole.name}.`;
+    }
+
+    function renderUploadInputs() {
+      const grid = $("files-grid");
+      grid.innerHTML = "";
+      if (!selectedConsole) return;
+
+      selectedConsole.fields.forEach(field => {
+        const box = document.createElement("div");
+        box.className = "file-box";
+
+        const label = document.createElement("label");
+        label.textContent = field.label + (field.required ? " *" : "");
+
+        const helper = document.createElement("small");
+        helper.textContent = field.key === "rom"
+          ? "Se guarda en tu navegador sin borrar anteriores."
+          : "Archivo necesario para este sistema.";
+
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = field.accept;
+        input.className = "hidden-input";
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn";
+        btn.textContent = uploadedFiles[field.key] ? `Cambiar ${field.key.toUpperCase()}` : `Seleccionar ${field.key.toUpperCase()}`;
+
+        const status = document.createElement("div");
+        status.className = "file-status";
+        if (uploadedFiles[field.key]) {
+          status.textContent = `Listo: ${uploadedFiles[field.key].name} (${formatBytes(uploadedFiles[field.key].size)})`;
+        }
+
+        btn.addEventListener("click", () => input.click());
+        input.addEventListener("change", async e => {
+          const file = e.target.files?.[0];
+          if (!file || !selectedConsole) return;
+          btn.disabled = true;
+          status.textContent = "Guardando...";
+          try {
+            const blob = file.slice(0, file.size, file.type);
+            if (field.key === "rom") {
+              const rec = {
+                id: makeId("rom"),
+                consoleId: selectedConsole.id,
+                name: file.name,
+                size: file.size,
+                blob,
+                addedAt: Date.now(),
+                lastUsedAt: Date.now()
+              };
+              await idbPut("romLibrary", rec);
+              await rememberLastRom(selectedConsole.id, rec.id);
+              selectedRomRecord = rec;
+              uploadedFiles.rom = { id: rec.id, name: rec.name, size: rec.size, blob };
+              await renderRomLibrary();
+              updateActiveRomSummary();
+              setSourceMode("library");
+            } else {
+              await idbPut("files", {
+                id: `${selectedConsole.id}_${field.key}`,
+                consoleId: selectedConsole.id,
+                fieldKey: field.key,
+                name: file.name,
+                size: file.size,
+                blob,
+                updatedAt: Date.now()
+              });
+              uploadedFiles[field.key] = { name: file.name, size: file.size, blob };
+            }
+            status.textContent = `Guardado: ${file.name} (${formatBytes(file.size)})`;
+            validateReady();
+          } catch (err) {
+            status.textContent = "Error al guardar: " + err.message;
+          } finally {
+            btn.disabled = false;
+            btn.textContent = `Cambiar ${field.key.toUpperCase()}`;
+            input.value = "";
+          }
+        });
+
+        box.append(label, helper, btn, input, status);
+        grid.appendChild(box);
+      });
+    }
+
+    async function activateRomRecord(rec) {
+      if (!rec?.blob || !selectedConsole) return;
+      selectedRomRecord = rec;
+      uploadedFiles.rom = { id: rec.id, name: rec.name, size: rec.size || rec.blob.size || 0, blob: rec.blob };
+      await idbPut("romLibrary", { ...rec, lastUsedAt: Date.now() });
+      await rememberLastRom(selectedConsole.id, rec.id);
+      updateActiveRomSummary();
+      validateReady();
+      await renderRomLibrary();
+    }
+
+    async function renderRomLibrary() {
+      const list = $("rom-library-list");
+      list.innerHTML = "";
+      if (!selectedConsole) return;
+
+      const roms = await getRomsForConsole(selectedConsole.id);
+      if (!roms.length) {
+        list.innerHTML = `<div class="record-row">No hay ROM guardadas para esta consola.</div>`;
+        return;
+      }
+
+      roms.forEach(rec => {
+        const isActive = uploadedFiles.rom?.id === rec.id;
+        const row = document.createElement("div");
+        row.className = "record-row" + (isActive ? " selected" : "");
+
+        const info = document.createElement("div");
+        info.className = "record-info";
+        info.innerHTML = `<strong>${rec.name}</strong><small>${formatBytes(rec.size || rec.blob.size)} • ${formatDate(rec.addedAt)}</small>`;
+
+        const actions = document.createElement("div");
+        actions.className = "record-actions";
+
+        const useBtn = document.createElement("button");
+        useBtn.type = "button";
+        useBtn.className = "btn btn-small" + (isActive ? " btn-primary" : "");
+        useBtn.textContent = isActive ? "Activa" : "Usar";
+        useBtn.disabled = isActive;
+        useBtn.addEventListener("click", () => activateRomRecord(rec));
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-small btn-danger";
+        delBtn.textContent = "Eliminar";
+        delBtn.addEventListener("click", async () => {
+          if (!confirm(`¿Eliminar "${rec.name}"?`)) return;
+          await idbDelete("romLibrary", rec.id);
+          if (uploadedFiles.rom?.id === rec.id) {
+            delete uploadedFiles.rom;
+            selectedRomRecord = null;
+            const next = await getLastRomForConsole(selectedConsole.id);
+            if (next) await activateRomRecord(next);
+          }
+          updateActiveRomSummary();
+          validateReady();
+          await renderRomLibrary();
+        });
+
+        actions.append(useBtn, delBtn);
+        row.append(info, actions);
+        list.appendChild(row);
+      });
+    }
+
+    async function openRomChoiceModal() {
+      if (!selectedConsole) return;
+      const roms = await getRomsForConsole(selectedConsole.id);
+      if (!roms.length) return;
+      const last = await getLastRomForConsole(selectedConsole.id);
+      $("rom-choice-title").textContent = `${selectedConsole.name} — Continuar`;
+      $("last-rom-modal-description").textContent = last ? `${last.name} (${formatBytes(last.size || last.blob.size)})` : "Sin ROM reciente";
+      $("library-modal-description").textContent = `${roms.length} ROM guardada(s) disponible(s).`;
+      $("continue-last-rom-button").disabled = !last;
+      $("rom-choice-overlay").classList.add("visible");
+    }
+
+    function closeRomChoiceModal() {
+      $("rom-choice-overlay").classList.remove("visible");
+    }
+
+    function validateReady() {
+      const btn = $("launch-btn");
+      if (!selectedConsole || !uploadedFiles.rom) {
+        btn.disabled = true;
+        btn.textContent = "Selecciona o carga una ROM";
+        return;
+      }
+      const missing = selectedConsole.fields.filter(f => f.required && !uploadedFiles[f.key]);
+      btn.disabled = missing.length > 0;
+      btn.textContent = missing.length > 0
+        ? "Falta: " + missing.map(f => f.key.toUpperCase()).join(", ")
+        : `Jugar ${uploadedFiles.rom.name}`;
+    }
+
+    async function saveGameRecord(note = "Guardado manual") {
+      if (!selectedConsole || !uploadedFiles.rom) return;
+      selectedSaveId = await idbAdd("saves", {
+        consoleId: selectedConsole.id,
+        consoleName: selectedConsole.name,
+        romId: uploadedFiles.rom.id || null,
+        gameName: uploadedFiles.rom.name,
+        note,
+        savedAt: new Date().toISOString()
+      });
+      await renderSaves();
+    }
+
+    async function renderSaves() {
+      const list = $("save-list");
+      list.innerHTML = "";
+      if (!selectedConsole) return;
+
+      const saves = (await idbGetAll("saves"))
+        .filter(s => s.consoleId === selectedConsole.id)
+        .sort((a, b) => (new Date(b.savedAt || 0) - new Date(a.savedAt || 0)) || (b.id - a.id));
+
+      if (!saves.length) {
+        list.innerHTML = `<div class="record-row">No hay registros guardados.</div>`;
+        return;
+      }
+
+      saves.forEach(s => {
+        const row = document.createElement("div");
+        row.className = "record-row" + (s.id === selectedSaveId ? " selected" : "");
+        row.innerHTML = `
+          <div class="record-info">
+            <strong>${s.gameName || "Partida"}</strong>
+            <small>${s.note || "Guardado"} • ${formatDate(s.savedAt)}</small>
+          </div>
+        `;
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-small btn-danger";
+        delBtn.textContent = "Borrar";
+        delBtn.addEventListener("click", async () => {
+          await idbDelete("saves", s.id);
+          if (selectedSaveId === s.id) selectedSaveId = null;
+          await renderSaves();
+        });
+        row.appendChild(delBtn);
+        list.appendChild(row);
+      });
+    }
+
+    function setVideoOverlay(visible, title = "", detail = "") {
+      const ov = $("video-status-overlay");
+      ov.classList.toggle("visible", visible);
+      if (visible) {
+        $("video-status-title").textContent = title;
+        $("video-status-detail").textContent = detail;
+      }
+    }
+
+    function revokeMediaUrls() {
+      if (activeRomBlobUrl) {
+        URL.revokeObjectURL(activeRomBlobUrl);
+        activeRomBlobUrl = null;
+      }
+      if (activeBiosBlobUrl) {
+        URL.revokeObjectURL(activeBiosBlobUrl);
+        activeBiosBlobUrl = null;
+      }
+    }
+
+    function stopEmulator() {
+      if (ejsWatchdogTimer) {
+        clearTimeout(ejsWatchdogTimer);
+        ejsWatchdogTimer = null;
+      }
+      const oldScript = $("ejs-loader-script");
+      if (oldScript) oldScript.remove();
+      $("ejs-container").innerHTML = "";
+      setVideoOverlay(false);
+      revokeMediaUrls();
+    }
+
+    function launchEmulator() {
+      stopEmulator();
+
+      if (location.protocol === "file:" || location.protocol === "content:") {
+        setVideoOverlay(
+          true,
+          "Ejecución local bloqueada para el motor",
+          "Sube este archivo a GitHub Pages o ábrelo en un servidor local (http/https) para que EmulatorJS cargue el núcleo y entregue video."
+        );
+        return;
+      }
+
+      if (!navigator.onLine) {
+        setVideoOverlay(
+          true,
+          "Sin conexión para descargar el núcleo",
+          "EmulatorJS necesita acceso a su CDN en línea para cargar los núcleos de video. Verifica tu conexión."
+        );
+        return;
+      }
+
+      activeRomBlobUrl = URL.createObjectURL(uploadedFiles.rom.blob);
+      if (uploadedFiles.bios?.blob) {
+        activeBiosBlobUrl = URL.createObjectURL(uploadedFiles.bios.blob);
+      }
+
+      $("ejs-container").innerHTML = `<div id="ejs-game-target"></div>`;
+      setVideoOverlay(
+        true,
+        `Cargando ${selectedConsole.name}...`,
+        "Descargando núcleo y montando ROM en pantalla."
+      );
+
+      window.EJS_player = "#ejs-game-target";
+      window.EJS_core = selectedConsole.core;
+      window.EJS_gameName = uploadedFiles.rom.name;
+      window.EJS_gameUrl = activeRomBlobUrl;
+      window.EJS_pathtodata = "https://cdn.emulatorjs.org/stable/data/";
+      window.EJS_startOnLoaded = true;
+      window.EJS_color = "#f8fafc";
+      window.EJS_onGameStart = () => {
+        if (ejsWatchdogTimer) clearTimeout(ejsWatchdogTimer);
+        setVideoOverlay(false);
+      };
+
+      if (activeBiosBlobUrl) {
+        window.EJS_biosUrl = activeBiosBlobUrl;
+      } else {
+        delete window.EJS_biosUrl;
+      }
+
+      const script = document.createElement("script");
+      script.id = "ejs-loader-script";
+      script.src = "https://cdn.emulatorjs.org/stable/data/loader.js";
+      script.async = true;
+
+      script.onerror = () => {
+        setVideoOverlay(
+          true,
+          "No se pudo cargar EmulatorJS",
+          "Revisa si tu red, bloqueador de anuncios o GitHub Pages bloquea cdn.emulatorjs.org."
+        );
+      };
+
+      ejsWatchdogTimer = setTimeout(() => {
+        const canvas = $("ejs-game-target")?.querySelector("canvas");
+        if (!canvas || canvas.width === 0 || canvas.height === 0) {
+          setVideoOverlay(
+            true,
+            "El núcleo tardó más de lo esperado",
+            "Si el juego es pesado o el formato no es compatible con el núcleo web, prueba con otro archivo (por ejemplo .nes, .sfc, .gba, .z64 o .chd)."
+          );
+        }
+      }, 14000);
+
+      document.body.appendChild(script);
+    }
+
+    async function startGame() {
+      if (!selectedConsole || !uploadedFiles.rom) return;
+      if (selectedRomRecord?.id) await rememberLastRom(selectedConsole.id, selectedRomRecord.id);
+
+      $("home-stage-card").style.display = "none";
+      $("secondary-menus").classList.remove("visible");
+      $("emulator-section").style.display = "block";
+      $("active-game-title").textContent = `${selectedConsole.name} — ${uploadedFiles.rom.name}`;
+
+      launchEmulator();
+    }
+
+    function returnToLibrary() {
+      stopEmulator();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      $("emulator-section").style.display = "none";
+      $("home-stage-card").style.display = "block";
+      $("secondary-menus").classList.add("visible");
+      renderRomLibrary();
+      renderSaves();
+      validateReady();
+    }
+
+    async function exportBackup() {
+      const [saves, romLibrary] = await Promise.all([idbGetAll("saves"), idbGetAll("romLibrary")]);
+      const data = {
+        exportedAt: new Date().toISOString(),
+        consoleId: selectedConsole?.id || null,
+        saves,
+        roms: romLibrary.map(r => ({ id: r.id, consoleId: r.consoleId, name: r.name, size: r.size, addedAt: r.addedAt }))
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `gameshark_respaldo_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function updateNetStatus() {
+      const online = navigator.onLine;
+      $("offline-button").textContent = online ? "Online" : "Sin red";
+      $("net-dot").classList.toggle("offline", !online);
+    }
+
+
+
+    function bindEvents() {
+      $("change-console-top-btn").addEventListener("click", resetConsoleSelection);
+      $("choose-library-btn").addEventListener("click", () => setSourceMode("library"));
+      $("choose-upload-btn").addEventListener("click", () => setSourceMode("upload"));
+      $("open-upload-panel-btn").addEventListener("click", () => setSourceMode("upload"));
+      $("refresh-library-btn").addEventListener("click", async () => { await renderRomLibrary(); await renderSaves(); });
+
+      $("continue-last-rom-button").addEventListener("click", async () => {
+        const last = await getLastRomForConsole(selectedConsole.id);
+        if (last) await activateRomRecord(last);
+        setSourceMode("library");
+        closeRomChoiceModal();
+      });
+
+      $("load-another-rom-button").addEventListener("click", () => {
+        setSourceMode("upload");
+        closeRomChoiceModal();
+      });
+
+      $("browse-library-button").addEventListener("click", () => {
+        setSourceMode("library");
+        closeRomChoiceModal();
+      });
+
+      $("close-rom-choice-button").addEventListener("click", closeRomChoiceModal);
+      $("rom-choice-overlay").addEventListener("click", e => {
+        if (e.target === $("rom-choice-overlay")) closeRomChoiceModal();
+      });
+
+      $("quick-save-btn").addEventListener("click", () => saveGameRecord("Guardado manual"));
+      $("save-progress-button").addEventListener("click", () => saveGameRecord("Guardado durante partida"));
+      $("import-save-btn").addEventListener("click", () => $("import-save-input").click());
+      $("import-save-input").addEventListener("change", async e => {
+        const file = e.target.files?.[0];
+        if (!file || !selectedConsole) return;
+        selectedSaveId = await idbAdd("saves", {
+          consoleId: selectedConsole.id,
+          consoleName: selectedConsole.name,
+          romId: uploadedFiles.rom?.id || null,
+          gameName: uploadedFiles.rom?.name || file.name,
+          note: "Importado: " + file.name,
+          savedAt: new Date().toISOString()
+        });
+        e.target.value = "";
+        await renderSaves();
+      });
+
+      $("export-saves-btn").addEventListener("click", exportBackup);
+      $("launch-btn").addEventListener("click", startGame);
+      $("stop-button").addEventListener("click", returnToLibrary);
+
+      $("fullscreen-button").addEventListener("click", async () => {
+        try {
+          if (!document.fullscreenElement) await $("game-stage").requestFullscreen();
+          else await document.exitFullscreen();
+        } catch (err) {
+          alert("Pantalla completa no disponible: " + err.message);
+        }
+      });
+
+      $("pick-assets-dir-btn").addEventListener("click", () => $("assets-dir-input").click());
+      $("pick-single-art-btn").addEventListener("click", () => $("single-art-input").click());
+
+      $("assets-dir-input").addEventListener("change", async e => {
+        const files = Array.from(e.target.files || []);
+        let matched = 0;
+        for (const file of files) {
+          const base = file.name.replace(/\.[^.]+$/, "").toLowerCase();
+          const consoleMatch = ALL_CONSOLES.find(c => c.id.toLowerCase() === base);
+          if (consoleMatch && file.type.startsWith("image/")) {
+            await idbPut("artwork", {
+              id: consoleMatch.id,
+              name: file.name,
+              blob: file.slice(0, file.size, file.type),
+              updatedAt: Date.now()
+            });
+            delete artworkUrlCache[consoleMatch.id];
+            matched++;
+          }
+        }
+        e.target.value = "";
+        if (matched) {
+          await setConsoleAssetsArtwork(selectedConsole || activeArtworkConsole);
+          alert(`Se vincularon ${matched} imagen(es) desde tu carpeta assets.`);
+        }
+      });
+
+      $("single-art-input").addEventListener("change", async e => {
+        const file = e.target.files?.[0];
+        const targetConsole = selectedConsole || activeArtworkConsole;
+        if (!file || !targetConsole) return;
+        await idbPut("artwork", {
+          id: targetConsole.id,
+          name: file.name,
+          blob: file.slice(0, file.size, file.type),
+          updatedAt: Date.now()
+        });
+        delete artworkUrlCache[targetConsole.id];
+        e.target.value = "";
+        await setConsoleAssetsArtwork(targetConsole);
+      });
+
+      window.addEventListener("online", updateNetStatus);
+      window.addEventListener("offline", updateNetStatus);
+      window.addEventListener("gamepadconnected", e => {
+        $("gamepad-status").textContent = "Mando conectado: " + e.gamepad.id;
+      });
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape") closeRomChoiceModal();
+      });
+      window.addEventListener("beforeunload", () => {
+        revokeMediaUrls();
+        Object.values(artworkUrlCache).forEach(url => {
+          try { URL.revokeObjectURL(url); } catch (_) {}
+        });
+      });
+    }
+
+    async function initialize() {
+      bindEvents();
+      updateNetStatus();
+      renderConsoleCarousel();
+      await openDB();
+      await setConsoleAssetsArtwork(activeArtworkConsole);
+      if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+      setTimeout(() => $("intro-curtain").classList.add("fade-out"), 650);
+    }
+
+    initialize();
+  </script>
+</body>
+</html>
