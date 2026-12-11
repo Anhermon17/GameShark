@@ -326,6 +326,10 @@
       color: var(--text-muted);
     }
 
+    body:not(.console-selected) #scene-box {
+      display: none;
+    }
+
     body.console-selected .selector-dock {
       display: none;
     }
@@ -1179,8 +1183,9 @@
       $("emulator-section").style.display = "none";
       $("home-stage-card").style.display = "block";
       $("change-console-top-btn").style.display = "none";
+      $("console-artwork-img").removeAttribute("src");
+      $("asset-notice").classList.remove("visible");
       renderConsoleCarousel();
-      await setConsoleAssetsArtwork(activeArtworkConsole);
     }
 
     async function selectConsole(consoleId) {
@@ -1748,7 +1753,6 @@
       updateNetStatus();
       renderConsoleCarousel();
       await openDB();
-      await setConsoleAssetsArtwork(activeArtworkConsole);
       if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
         navigator.serviceWorker.register("./sw.js").catch(() => {});
       }
@@ -1758,4 +1762,4 @@
     initialize();
   </script>
 </body>
-</html>
+  </html>
