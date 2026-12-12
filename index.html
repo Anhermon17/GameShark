@@ -140,12 +140,67 @@
     }
 
     .topbar {
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       padding: 14px 20px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .gear-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .gear-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      font-size: 1rem;
+      line-height: 1;
+    }
+
+    .gear-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      z-index: 60;
+      min-width: 195px;
+      padding: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 12px;
+      background: #14161b;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    .gear-menu.open {
+      display: grid;
+      gap: 4px;
+    }
+
+    .gear-item {
+      width: 100%;
+      padding: 9px 12px;
+      border: 0;
+      border-radius: 8px;
+      color: var(--text-main);
+      background: transparent;
+      text-align: left;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .gear-item:hover {
+      background: rgba(255, 255, 255, 0.1);
     }
 
     .brand-label {
@@ -721,6 +776,12 @@
         <div class="record-actions">
           <button type="button" class="btn btn-small" id="change-console-top-btn" style="display:none;">Cambiar consola</button>
           <button type="button" class="btn btn-small" id="offline-button">Online</button>
+          <div class="gear-wrap" id="gear-wrap">
+            <button type="button" class="btn gear-btn" id="gear-menu-btn" aria-label="Configuración" aria-expanded="false" title="Configuración">⚙</button>
+            <div class="gear-menu" id="gear-menu" role="menu">
+              <button type="button" class="gear-item" id="debug-clear-cache-btn" role="menuitem">Debug</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1873,10 +1934,61 @@
       } catch (_) {}
     }
 
+    async function runDebugCachePurgeAndReload() {
+      showToast("Limpiando caché y recargando...");
+      await clearLegacyServiceWorkers();
+
+      if ("caches" in window) {
+        try {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        } catch (_) {}
+      }
+
+      try {
+        sessionStorage.clear();
+      } catch (_) {}
+
+      const cleanUrl = new URL(location.href);
+      cleanUrl.searchParams.set("gs_debug", String(Date.now()));
+      location.replace(cleanUrl.toString());
+    }
+
+    function setupGearMenu() {
+      const btn = $("gear-menu-btn");
+      const menu = $("gear-menu");
+      const debugBtn = $("debug-clear-cache-btn");
+
+      function closeMenu() {
+        menu.classList.remove("open");
+        btn.setAttribute("aria-expanded", "false");
+      }
+
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        const willOpen = !menu.classList.contains("open");
+        menu.classList.toggle("open", willOpen);
+        btn.setAttribute("aria-expanded", String(willOpen));
+      });
+
+      debugBtn.addEventListener("click", async e => {
+        e.stopPropagation();
+        closeMenu();
+        await runDebugCachePurgeAndReload();
+      });
+
+      document.addEventListener("click", e => {
+        if (!$("gear-wrap").contains(e.target)) {
+          closeMenu();
+        }
+      });
+    }
+
     async function initialize() {
       bindEvents();
       updateNetStatus();
       renderConsoleCarousel();
+      setupGearMenu();
       await openDB();
       await clearLegacyServiceWorkers();
       setTimeout(() => $("intro-curtain").classList.add("fade-out"), 600);
@@ -1885,4 +1997,4 @@
     initialize();
   </script>
 </body>
-  </html>
+</html>
