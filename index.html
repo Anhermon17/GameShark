@@ -603,6 +603,53 @@
       font-size: 0.85rem;
     }
 
+    .library-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .search-input {
+      flex: 1 1 180px;
+      min-width: 140px;
+      padding: 7px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 0.8rem;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .slot-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .slot-chip {
+      padding: 5px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.03);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .slot-chip.active {
+      color: #090a0c;
+      background: #f8fafc;
+      border-color: transparent;
+    }
+
     .rom-list,
     .save-list {
       display: grid;
@@ -853,10 +900,20 @@
             <strong>Biblioteca de esta consola</strong>
             <button type="button" class="btn btn-small" id="refresh-library-btn">Actualizar</button>
           </div>
+          <div class="library-tools">
+            <input type="search" class="search-input" id="rom-search-input" placeholder="Buscar ROM por nombre..." aria-label="Buscar ROM por nombre">
+            <button type="button" class="filter-chip" id="recent-sort-btn" data-mode="recent">Recientes primero</button>
+            <button type="button" class="filter-chip" id="name-sort-btn" data-mode="name">A-Z</button>
+          </div>
           <div class="rom-list" id="rom-library-list"></div>
 
           <div class="library-header">
             <strong>Partidas guardadas (States / SRAM)</strong>
+            <div class="slot-bar" id="save-slot-bar" aria-label="Seleccionar slot de partida">
+              <button type="button" class="slot-chip active" data-slot="1">Slot 1</button>
+              <button type="button" class="slot-chip" data-slot="2">Slot 2</button>
+              <button type="button" class="slot-chip" data-slot="3">Slot 3</button>
+            </div>
             <div class="record-actions">
               <button type="button" class="btn btn-small" id="import-save-btn">Importar archivo</button>
               <button type="button" class="btn btn-small" id="export-saves-btn">Respaldar JSON</button>
@@ -981,6 +1038,9 @@
 
     let selectedConsole = null;
     let activeMakerFilter = "ALL";
+    let romSearchQuery = "";
+    let romSortMode = "recent";
+    let activeSaveSlot = 1;
     let uploadedFiles = {};
     let selectedRomRecord = null;
     let selectedSaveRecord = null;
@@ -1400,9 +1460,17 @@
       list.innerHTML = "";
       if (!selectedConsole) return;
 
-      const roms = await getRomsForConsole(selectedConsole.id);
+      let roms = await getRomsForConsole(selectedConsole.id);
+      const q = romSearchQuery.trim().toLowerCase();
+      if (q) {
+        roms = roms.filter(r => String(r.name || "").toLowerCase().includes(q));
+      }
+      if (romSortMode === "name") {
+        roms = [...roms].sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "es"));
+      }
+
       if (!roms.length) {
-        list.innerHTML = `<div class="record-row">No hay ROM guardadas para esta consola.</div>`;
+        list.innerHTML = `<div class="record-row">${q ? "No hay ROM que coincidan con el filtro." : "No hay ROM guardadas para esta consola."}</div>`;
         return;
       }
 
@@ -1488,19 +1556,31 @@
     async function saveGameStateNow() {
       if (!selectedConsole || !uploadedFiles.rom) return;
       const stateBlob = captureEmulatorStateBlob();
+      const slotLabel = `Slot ${activeSaveSlot}`;
+      const existingSaves = await idbGetAll("saves");
+      const sameSlot = existingSaves.filter(
+        s => s.consoleId === selectedConsole.id &&
+             (s.romId && uploadedFiles.rom.id ? s.romId === uploadedFiles.rom.id : s.gameName === uploadedFiles.rom.name) &&
+             Number(s.slot || 1) === Number(activeSaveSlot)
+      );
+      for (const oldRec of sameSlot) {
+        await idbDelete("saves", oldRec.id);
+      }
+
       const id = await idbAdd("saves", {
         consoleId: selectedConsole.id,
         consoleName: selectedConsole.name,
         romId: uploadedFiles.rom.id || null,
         gameName: uploadedFiles.rom.name,
-        note: stateBlob ? "Estado guardado en partida" : "Registro de sesión",
+        slot: activeSaveSlot,
+        note: stateBlob ? `${slotLabel} • Estado guardado` : `${slotLabel} • Registro de sesión`,
         hasBinaryState: Boolean(stateBlob),
         stateBlob: stateBlob || null,
         savedAt: new Date().toISOString()
       });
       selectedSaveRecord = await idbGet("saves", id);
       $("load-state-button").disabled = !selectedSaveRecord?.stateBlob;
-      showToast(stateBlob ? "Partida guardada correctamente" : "Registro de sesión guardado");
+      showToast(stateBlob ? `Partida guardada en ${slotLabel}` : `Registro guardado en ${slotLabel}`);
       await renderSaves();
     }
 
@@ -1541,9 +1621,10 @@
         const isSelected = selectedSaveRecord?.id === s.id || pendingStateToLoad?.id === s.id;
         const row = document.createElement("div");
         row.className = "record-row" + (isSelected ? " selected" : "");
+        const slotTag = s.slot ? `Slot ${s.slot}` : "Slot 1";
         row.innerHTML = `
           <div class="record-info">
-            <strong>${s.gameName || "Partida"}</strong>
+            <strong>${s.gameName || "Partida"} (${slotTag})</strong>
             <small>${s.note || "Guardado"} • ${formatDate(s.savedAt)}</small>
           </div>
         `;
@@ -1827,8 +1908,35 @@
         const chip = e.target.closest(".filter-chip");
         if (!chip) return;
         activeMakerFilter = chip.dataset.maker || "ALL";
-        document.querySelectorAll(".filter-chip").forEach(btn => btn.classList.toggle("active", btn === chip));
+        document.querySelectorAll("#maker-filters .filter-chip").forEach(btn => btn.classList.toggle("active", btn === chip));
         renderConsoleCarousel();
+      });
+
+      $("rom-search-input").addEventListener("input", e => {
+        romSearchQuery = e.target.value || "";
+        renderRomLibrary();
+      });
+
+      $("recent-sort-btn").addEventListener("click", () => {
+        romSortMode = "recent";
+        $("recent-sort-btn").classList.add("active");
+        $("name-sort-btn").classList.remove("active");
+        renderRomLibrary();
+      });
+
+      $("name-sort-btn").addEventListener("click", () => {
+        romSortMode = "name";
+        $("name-sort-btn").classList.add("active");
+        $("recent-sort-btn").classList.remove("active");
+        renderRomLibrary();
+      });
+
+      $("save-slot-bar").addEventListener("click", e => {
+        const chip = e.target.closest(".slot-chip");
+        if (!chip) return;
+        activeSaveSlot = Number(chip.dataset.slot) || 1;
+        document.querySelectorAll("#save-slot-bar .slot-chip").forEach(btn => btn.classList.toggle("active", btn === chip));
+        showToast(`Slot ${activeSaveSlot} seleccionado`);
       });
 
       const carousel = $("console-carousel");
@@ -1847,7 +1955,8 @@
           consoleName: selectedConsole.name,
           romId: uploadedFiles.rom?.id || null,
           gameName: uploadedFiles.rom?.name || file.name,
-          note: "Importado: " + file.name,
+          slot: activeSaveSlot,
+          note: `Slot ${activeSaveSlot} • Importado: ` + file.name,
           hasBinaryState: true,
           stateBlob: blob,
           savedAt: new Date().toISOString()
